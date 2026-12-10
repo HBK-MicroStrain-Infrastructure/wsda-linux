@@ -837,6 +837,32 @@ static int omap_dm_timer_set_match(struct omap_dm_timer *cookie, int enable,
 	return 0;
 }
 
+static int omap_dm_timer_set_ctrl(struct omap_dm_timer *cookie,
+				  unsigned int value, unsigned int mask)
+{
+	struct dmtimer *timer;
+	struct device *dev;
+	int rc;
+	u32 l;
+
+	timer = to_dmtimer(cookie);
+	if (unlikely(!timer))
+		return -EINVAL;
+
+	dev = &timer->pdev->dev;
+	rc = pm_runtime_resume_and_get(dev);
+	if (rc)
+		return rc;
+
+	l = dmtimer_read(timer, OMAP_TIMER_CTRL_REG);
+	l = (l & ~mask) | value;
+	dmtimer_write(timer, OMAP_TIMER_CTRL_REG, l);
+
+	pm_runtime_put_sync(dev);
+
+	return 0;
+}
+
 static int omap_dm_timer_set_cap(struct omap_dm_timer *cookie,
 					int autoreload, bool config_period)
 {
@@ -1070,6 +1096,20 @@ static inline unsigned int __omap_dm_timer_cap(struct dmtimer *timer, int idx)
 {
 	return idx == 0 ? dmtimer_read(timer, OMAP_TIMER_CAPTURE_REG) :
 			  dmtimer_read(timer, OMAP_TIMER_CAPTURE2_REG);
+}
+
+static unsigned int omap_dm_timer_read_capture(struct omap_dm_timer *cookie,
+					       int idx)
+{
+	struct dmtimer *timer;
+
+	timer = to_dmtimer(cookie);
+	if (unlikely(!timer || !atomic_read(&timer->enabled))) {
+		pr_err("%s: timer not iavailable or enabled.\n", __func__);
+		return 0;
+	}
+
+	return __omap_dm_timer_cap(timer, idx);
 }
 
 static int omap_dm_timer_write_counter(struct omap_dm_timer *cookie, unsigned int value)
@@ -1358,8 +1398,10 @@ static const struct omap_dm_timer_ops dmtimer_ops = {
 	.set_pwm = omap_dm_timer_set_pwm,
 	.get_pwm_status = omap_dm_timer_get_pwm_status,
 	.set_prescaler = omap_dm_timer_set_prescaler,
+	.set_ctrl = omap_dm_timer_set_ctrl,
 	.read_counter = omap_dm_timer_read_counter,
 	.write_counter = omap_dm_timer_write_counter,
+	.read_capture = omap_dm_timer_read_capture,
 	.read_status = omap_dm_timer_read_status,
 	.write_status = omap_dm_timer_write_status,
 	.set_cap = omap_dm_timer_set_cap,

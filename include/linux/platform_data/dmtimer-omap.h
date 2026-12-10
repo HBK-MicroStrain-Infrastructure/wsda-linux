@@ -40,8 +40,11 @@ struct omap_dm_timer_ops {
 			   int autoreload, bool config_period);
 	int	(*get_cap_status)(struct omap_dm_timer *timer);
 	int	(*set_prescaler)(struct omap_dm_timer *timer, int prescaler);
+	int	(*set_ctrl)(struct omap_dm_timer *timer, unsigned int value,
+			unsigned int mask);
 
 	unsigned int (*read_counter)(struct omap_dm_timer *timer);
+	unsigned int (*read_capture)(struct omap_dm_timer *timer, int idx);
 	unsigned int (*read_cap)(struct omap_dm_timer *timer, bool is_period);
 	int	(*write_counter)(struct omap_dm_timer *timer,
 				 unsigned int value);
